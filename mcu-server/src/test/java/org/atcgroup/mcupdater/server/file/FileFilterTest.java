@@ -1,6 +1,7 @@
 package org.atcgroup.mcupdater.server.file;
 
 import me.gb2022.mcupdater.server.diff.FileFilter;
+import me.gb2022.mcupdater.server.ServerRegistry;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,13 +32,15 @@ class FileFilterTest {
 
     @Test
     void readsOrderedConfigurationAndRejectsInvalidRules() throws Exception {
+        ServerRegistry.init();
         var config = new YamlConfiguration();
-        config.loadFromString("filters:\n  - server-only-mods: false\n  - add: ['/mods/']\n  - reject: ['/']\n");
+        config.loadFromString("filters:\n  - type: blacklist\n    paths: ['/mods/private/']\n  - type: whitelist\n    paths: ['/mods/']\n");
         var filters = FileFilter.fromConfig(config);
         assertEquals(2, filters.size());
         assertTrue(FileFilter.allows(filters, "/mods/a.jar", null));
-        assertFalse(FileFilter.allows(filters, "/config/x", null));
-        config.loadFromString("filters:\n  - unknown: []\n");
+        assertTrue(FileFilter.allows(filters, "/config/x", null));
+        assertFalse(FileFilter.allows(filters, "/mods/private/a.jar", null));
+        config.loadFromString("filters:\n  - type: unknown\n    paths: []\n");
         assertThrows(IllegalArgumentException.class, () -> FileFilter.fromConfig(config));
     }
 

@@ -33,6 +33,7 @@ public final class CompiledVersionData {
         BufferUtil.writeString(buffer, this.channel);
         this.channelDisplayName.encode(buffer);
         buffer.writeLong(this.headTimeStamp);
+
         buffer.writeInt(this.elapsedUpdateLogs.size());
         for (Map.Entry<String, String> entry : this.elapsedUpdateLogs.entrySet()) {
             BufferUtil.writeString(buffer, entry.getKey());

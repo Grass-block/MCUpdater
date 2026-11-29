@@ -2,11 +2,12 @@ package org.atcgroup.mcupdater.server.v4;
 
 import io.netty.buffer.Unpooled;
 import me.gb2022.mcupdater.UpdateHeader;
+import me.gb2022.mcupdater.data.CompiledVersionData;
+import me.gb2022.mcupdater.data.TranslatableComponent;
 import me.gb2022.mcupdater.data.VersionAsset;
 import me.gb2022.mcupdater.protocol.P13_VersionHeaders;
 import me.gb2022.mcupdater.server.version.VersionInfo;
 import me.gb2022.simpnet.util.BufferUtil;
-import org.atcgroup.mcupdater.CompiledVersionData;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -95,7 +96,7 @@ class VersionInfoCodecTest {
         var buffer = Unpooled.buffer();
         try {
             buffer.writeInt(1);
-            var summary = new CompiledVersionData(version.getChannel(), "Server", version.getTimestamp());
+            var summary = new CompiledVersionData(version.getChannel(), new TranslatableComponent(Map.of("en_us", "Server")), version.getTimestamp());
             summary.addElapsedUpdateLog(version.getVersion(), "Update log");
             summary.write(buffer);
             buffer.writeInt(version.getAssets().size());
@@ -122,7 +123,7 @@ class VersionInfoCodecTest {
         assertEquals(1, header.getVersions().size());
         var summary = header.getVersions().iterator().next();
         assertEquals(version.getChannel(), summary.getChannel());
-        assertEquals("Server", summary.getChannelDisplayName());
+        assertEquals("Server", summary.getChannelDisplayName().get("en_us"));
         assertEquals(version.getTimestamp(), summary.getHeadTimeStamp());
         assertEquals(Map.of(version.getVersion(), "Update log"), summary.getElapsedUpdateLogs());
         assertEquals(version.getAssets().keySet(), header.getAssets().keySet());
