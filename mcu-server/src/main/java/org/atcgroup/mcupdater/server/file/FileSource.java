@@ -1,6 +1,7 @@
 package org.atcgroup.mcupdater.server.file;
 
 import org.atcgroup.mcupdater.data.UpdateChannelMeta;
+import org.atcgroup.mcupdater.util.Pipeline;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.io.File;

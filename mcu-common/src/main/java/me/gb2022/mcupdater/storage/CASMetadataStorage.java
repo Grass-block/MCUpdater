@@ -91,9 +91,7 @@ public final class CASMetadataStorage implements AutoCloseable {
         if (length < 0 || !sha1.equals(indexedSha1)) {
             throw new IllegalArgumentException("Invalid CAS metadata: " + sha1);
         }
-        return new CASObjectMeta(length, sha1, json.get("sha512")
-                                                   .getAsString(), json.has("sourceLink") ? json.get("sourceLink")
-                                                                                                .getAsString() : CASObjectMeta.NO_DOWNLOAD_LINK);
+        return new CASObjectMeta(length, sha1, json.get("sha512").getAsString());
     }
 
     private static byte[] encode(CASObjectMeta info) {
@@ -101,7 +99,6 @@ public final class CASMetadataStorage implements AutoCloseable {
         json.addProperty("length", info.getLength());
         json.addProperty("sha1", info.getSha1());
         json.addProperty("sha512", info.getSha512());
-        json.addProperty("sourceLink", info.getSourceLink().orElse(CASObjectMeta.NO_DOWNLOAD_LINK));
         return bytes(json.toString());
     }
 

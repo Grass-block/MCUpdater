@@ -25,6 +25,7 @@ public interface MCUProtocol {
         i.register(0x30, P30_CDNAuthenticate.class);
         i.register(0x31, P31_CDNAuthenticationResult.class);
         i.register(0x32, P32_CASInventorySync.class);
+        i.register(0x33, P33_CDNUploadProcessReport.class);
 
         RTPProtocol.init(i);
     });
@@ -37,8 +38,8 @@ public interface MCUProtocol {
 
         b.childOption(ChannelOption.TCP_NODELAY, true);
         b.childOption(ChannelOption.SO_KEEPALIVE, true);
-        b.childOption(ChannelOption.SO_RCVBUF, 1024 * 1024);
-        b.childOption(ChannelOption.SO_SNDBUF, 1024 * 1024);
+        b.childOption(ChannelOption.SO_RCVBUF, MAX_FRAME_SIZE);
+        b.childOption(ChannelOption.SO_SNDBUF, MAX_FRAME_SIZE);
         b.childOption(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT);
         b.childOption(ChannelOption.RCVBUF_ALLOCATOR, new AdaptiveRecvByteBufAllocator(16 * 1024, 64 * 1024, 256 * 1024));
         b.childOption(ChannelOption.WRITE_BUFFER_WATER_MARK, new WriteBufferWaterMark(64 * 1024, 256 * 1024));
@@ -48,8 +49,8 @@ public interface MCUProtocol {
         b.option(ChannelOption.SO_REUSEADDR, true);
         b.option(ChannelOption.TCP_NODELAY, true);
         b.option(ChannelOption.SO_KEEPALIVE, true);
-        b.option(ChannelOption.SO_RCVBUF, 1024 * 1024);
-        b.option(ChannelOption.SO_SNDBUF, 1024 * 1024);
+        b.option(ChannelOption.SO_RCVBUF, MAX_FRAME_SIZE);
+        b.option(ChannelOption.SO_SNDBUF, MAX_FRAME_SIZE);
         b.option(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT);
         b.option(ChannelOption.RCVBUF_ALLOCATOR, new AdaptiveRecvByteBufAllocator(16 * 1024, 64 * 1024, 256 * 1024));
         b.option(ChannelOption.WRITE_BUFFER_WATER_MARK, new WriteBufferWaterMark(64 * 1024, 256 * 1024));

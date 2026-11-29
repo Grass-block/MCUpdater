@@ -10,6 +10,7 @@ import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.util.concurrent.GlobalEventExecutor;
 import me.gb2022.mcupdater.protocol.MCUProtocol;
+import me.gb2022.mcupdater.server.network.NetworkServer;
 import me.gb2022.simpnet.channel.NettyChannelInitializer;
 
 import java.util.function.Consumer;
@@ -31,11 +32,11 @@ public final class CDNNetworkServer {
         bootstrap.group(this.bossGroup, this.workerGroup);
         bootstrap.channel(NioServerSocketChannel.class);
         MCUProtocol.serverOptions(bootstrap);
-        bootstrap.childHandler(protocol);
         bootstrap.childHandler(new ChannelInitializer<SocketChannel>() {
             @Override
             protected void initChannel(SocketChannel socket) {
                 connections.add(socket);
+                socket.pipeline().addLast(protocol);
             }
         });
 

@@ -70,6 +70,12 @@ public class VersionAsset {
         private final String url;
         private final long length;
 
+        public HttpAsset(String key,String url,long length) {
+            super(key, PROVIDER_HTTP);
+            this.url = url;
+            this.length = length;
+        }
+
         public HttpAsset(String resourceKey, ByteBuf buffer) {
             super(resourceKey, PROVIDER_HTTP);
             this.url = BufferUtil.readString(buffer);

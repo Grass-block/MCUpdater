@@ -1,6 +1,7 @@
 package org.atcgroup.mcupdater.server.file;
 
 import me.gb2022.commons.math.SHA;
+import me.gb2022.mcupdater.server.diff.FileFilter;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.atcgroup.mcupdater.util.FileDigest;
@@ -24,6 +25,7 @@ public final class FileStatusManager {
 
     private final String id;
     private final String path;
+    private final List<FileFilter> filters;
     private final Set<String> rejectList = new HashSet<>();
     private final Set<String> acceptList = new HashSet<>();
     private final Set<String> forcedRejectList = new HashSet<>();
@@ -31,6 +33,7 @@ public final class FileStatusManager {
     public FileStatusManager(String id, ConfigurationSection config) {
         this.id = id;
         this.path = config.getString("path");
+        this.filters = FileFilter.fromConfig(config);
         this.rejectList.addAll(config.getStringList("filter-reject"));
         this.acceptList.addAll(config.getStringList("filter-add"));
         if (config.contains("filter-block")) {
@@ -162,7 +165,9 @@ public final class FileStatusManager {
                 }
             }
 
-            accepter.accept(path, f);
+            if (FileFilter.allows(this.filters, path, f)) {
+                accepter.accept(path, f);
+            }
         });
     }
 

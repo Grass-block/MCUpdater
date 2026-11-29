@@ -1,4 +1,4 @@
-package me.gb2022.mcupdater.server;
+package me.gb2022.mcupdater.server.version;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -18,6 +18,16 @@ public final class VersionInfo {
     private final List<String> extract;
     private final Map<String, String> update;
     private final List<String> delete;
+
+    public VersionInfo(String channel, String version, long timestamp) {
+        this.channel = Objects.requireNonNull(channel, "channel");
+        this.version = Objects.requireNonNull(version, "version");
+        this.timestamp = timestamp;
+        this.assets = new HashMap<>();
+        this.extract = new ArrayList<>();
+        this.update = new HashMap<>();
+        this.delete = new ArrayList<>();
+    }
 
     public VersionInfo(String channel, String version, long timestamp, Map<String, VersionAsset> assets, List<String> extract, Map<String, String> update, List<String> delete) {
         this.channel = Objects.requireNonNull(channel, "channel");

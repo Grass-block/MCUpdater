@@ -1,9 +1,9 @@
 package me.gb2022.mcupdater;
 
 import io.netty.buffer.ByteBuf;
+import me.gb2022.mcupdater.data.CompiledVersionData;
 import me.gb2022.mcupdater.data.VersionAsset;
 import me.gb2022.simpnet.util.BufferUtil;
-import org.atcgroup.mcupdater.CompiledVersionData;
 
 import java.util.*;
 
@@ -13,6 +13,13 @@ public final class UpdateHeader {
     private final Set<String> extract;
     private final Map<String, String> update;
     private final Set<String> delete;
+
+    public UpdateHeader() {
+        this.assets = new HashMap<>();
+        this.extract = new HashSet<>();
+        this.update = new HashMap<>();
+        this.delete = new HashSet<>();
+    }
 
     public UpdateHeader(ByteBuf buffer) {
         var len = buffer.readInt();
@@ -100,5 +107,9 @@ public final class UpdateHeader {
 
     public Set<CompiledVersionData> getVersions() {
         return versions;
+    }
+
+    public void addVersionData(CompiledVersionData composed) {
+        this.versions.add(composed);
     }
 }

@@ -5,6 +5,7 @@ import me.gb2022.commons.file.FilePath;
 import me.gb2022.mcupdater.protocol.P30_CDNAuthenticate;
 import me.gb2022.mcupdater.protocol.P31_CDNAuthenticationResult;
 import me.gb2022.mcupdater.protocol.P32_CASInventorySync;
+import me.gb2022.mcupdater.protocol.P33_CDNUploadProcessReport;
 import me.gb2022.mcupdater.rtp.RTPClient;
 import me.gb2022.mcupdater.rtp.TransferBatchResult;
 import me.gb2022.mcupdater.storage.CASResourceStorage;
@@ -17,6 +18,9 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.atomic.AtomicReference;
 
 final class CDNTransferHandler extends PacketInboundHandler {
     private final Map<String, String> loginRecords;
@@ -25,6 +29,8 @@ final class CDNTransferHandler extends PacketInboundHandler {
     private boolean authenticated;
     private boolean syncing;
     private RTPClient client;
+    private final AtomicReference<P33_CDNUploadProcessReport> progress = new AtomicReference<>();
+    private ScheduledFuture<?> reporter;
 
     CDNTransferHandler(Map<String, String> loginRecords, CASResourceStorage storage) {
         this.loginRecords = Map.copyOf(loginRecords);
@@ -55,7 +61,8 @@ final class CDNTransferHandler extends PacketInboundHandler {
             syncing = true;
             Path work = Path.of(".cdn-transfer", java.util.UUID.randomUUID().toString()).toAbsolutePath();
             client = new RTPClient(new FilePath(work.toString()), true);
-            ctx.pipeline().addLast("cdn-rtp-client", client.masterHandler());
+            // Receive reverse RTP before the CDN's outbound resource-serving handlers.
+            ctx.pipeline().addAfter(ctx.name(), "cdn-rtp-client", client.masterHandler());
             var rtp = client;
             rtp.runInit().whenComplete((info, error) -> {
                 if (error != null) {
@@ -72,16 +79,36 @@ final class CDNTransferHandler extends PacketInboundHandler {
     private void synchronize(ChannelHandlerContext ctx, RTPClient rtp, P32_CASInventorySync inventory) {
         try {
             var missing = new ArrayList<String>();
+            var sizes = new java.util.HashMap<String, Long>();
+            long totalBytes = 0;
             for (var object : inventory.objects()) {
                 var local = storage.getResourceInfo(object.sha1());
                 if (local.isEmpty() || local.get().getLength() != object.size() || storage.getResource(object.sha1())
                                                                                           .isEmpty()) {
                     missing.add(object.sha1());
+                    sizes.put(object.sha1(), object.size());
+                    totalBytes = Math.addExact(totalBytes, object.size());
                 }
             }
+            final long total = totalBytes;
+            final int totalFiles = missing.size();
+            progress.set(new P33_CDNUploadProcessReport(0, total, 0, totalFiles, false));
+            ctx.executor().submit(() -> {
+                if (!ctx.channel().isActive()) return;
+                reporter = ctx.executor().scheduleAtFixedRate(() -> {
+                    var report = progress.get();
+                    if (report != null && ctx.channel().isActive()) ctx.writeAndFlush(report);
+                }, 5, 5, TimeUnit.SECONDS);
+            }).sync();
+            long importedBytes = 0;
+            int importedFiles = 0;
             for (int offset = 0; offset < missing.size(); offset += 32) {
                 var ids = missing.subList(offset, Math.min(offset + 32, missing.size())).toArray(String[]::new);
-                TransferBatchResult result = rtp.requestFiles(ids, ignored -> {
+                final long previousBytes = importedBytes;
+                final int previousFiles = importedFiles;
+                TransferBatchResult result = rtp.requestFiles(ids, update -> {
+                    progress.set(new P33_CDNUploadProcessReport(previousBytes + update.receivedBytes(),
+                            total, previousFiles, totalFiles, false));
                 }).get();
                 if (!result.missingIds().isEmpty()) {
                     throw new IllegalStateException("Source CAS inventory changed during CDN sync");
@@ -93,9 +120,18 @@ final class CDNTransferHandler extends PacketInboundHandler {
                     }
                     storage.registerResource(file.toFile());
                     Files.deleteIfExists(file);
+                    importedFiles++;
+                    importedBytes += sizes.get(id);
+                    // Reception may be ahead of CAS import; keep byte progress monotonic.
+                    final int files = importedFiles;
+                    progress.updateAndGet(report -> new P33_CDNUploadProcessReport(report.receivedBytes(), total, files, totalFiles, false));
                 }
             }
-            ctx.close();
+            ctx.executor().execute(() -> {
+                stopReporter();
+                ctx.writeAndFlush(new P33_CDNUploadProcessReport(total, total, totalFiles, totalFiles, true))
+                        .addListener(io.netty.channel.ChannelFutureListener.CLOSE);
+            });
         } catch (Exception error) {
             ctx.fireExceptionCaught(error);
             ctx.close();
@@ -104,6 +140,7 @@ final class CDNTransferHandler extends PacketInboundHandler {
 
     @Override
     public void channelInactive(ChannelHandlerContext ctx) {
+        stopReporter();
         if (client != null) {
             client.close();
         }
@@ -114,5 +151,12 @@ final class CDNTransferHandler extends PacketInboundHandler {
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         ctx.close();
+    }
+
+    private void stopReporter() {
+        if (reporter != null) {
+            reporter.cancel(false);
+            reporter = null;
+        }
     }
 }

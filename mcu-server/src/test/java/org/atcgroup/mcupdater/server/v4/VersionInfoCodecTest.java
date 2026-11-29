@@ -4,7 +4,7 @@ import io.netty.buffer.Unpooled;
 import me.gb2022.mcupdater.UpdateHeader;
 import me.gb2022.mcupdater.data.VersionAsset;
 import me.gb2022.mcupdater.protocol.P13_VersionHeaders;
-import me.gb2022.mcupdater.server.VersionInfo;
+import me.gb2022.mcupdater.server.version.VersionInfo;
 import me.gb2022.simpnet.util.BufferUtil;
 import org.atcgroup.mcupdater.CompiledVersionData;
 import org.junit.jupiter.api.Test;

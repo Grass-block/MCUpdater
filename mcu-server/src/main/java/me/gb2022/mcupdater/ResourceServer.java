@@ -1,4 +1,4 @@
-package me.gb2022.mcupdater.server;
+package me.gb2022.mcupdater;
 
 import me.gb2022.mcupdater.rtp.RTPServer;
 import me.gb2022.mcupdater.storage.CASResourceStorage;
@@ -7,7 +7,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bukkit.configuration.ConfigurationSection;
 
-public class ResourceServer {
+public final class ResourceServer {
     public static final Logger LOGGER = LogManager.getLogger("ResourceServer");
 
     private final CASResourceStorage storage;

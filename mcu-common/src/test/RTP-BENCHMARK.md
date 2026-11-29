@@ -14,7 +14,7 @@ HTTP mode 只需选择一个 mode：
 .\gradlew.bat :mcu-common:rtpBenchmark -PrtpBenchmarkMode=http
 ```
 
-Gradle 任务运行目录是 `mcu-common`。数据及报告会写入该运行目录下的 `rtp-benchmark` 子目录，并为每次运行创建一个独立目录。也可在 IDE 直接运行 `me.gb2022.mcupdater.server.test.BenchmarkClient.main`，它仅接收可选的一个 `bftp`/`http` 参数，缺省 `bftp`。`BenchmarkServer.main` 是独立服务端入口，使用服务端 JVM 的当前运行目录；正常运行由客户端启动独立服务端 JVM。
+Gradle 任务运行目录是 `mcu-common`。数据及报告会写入该运行目录下的 `rtp-benchmark` 子目录，并为每次运行创建一个独立目录。也可在 IDE 直接运行 `me.gb2022.mcupdater.server.network.RTPBenchmarkClient.main`，它仅接收可选的一个 `bftp`/`http` 参数，缺省 `bftp`。`BenchmarkServer.main` 是独立服务端入口，使用服务端 JVM 的当前运行目录；正常运行由客户端启动独立服务端 JVM。
 
 服务端和客户端是两个 JVM，通过真实 TCP 连接本机 loopback 随机端口。服务端单独打开源 CAS，客户端使用独立下载目录。服务端日志保存为 `server.log`。使用生产 RTPClient、RTPServer、CAS 和接收器；仅 Master/Worker 关联由本地服务端夹具完成。
 

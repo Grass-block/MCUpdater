@@ -2,7 +2,7 @@ package me.gb2022.mcupdater.cdn;
 
 import me.gb2022.commons.file.FilePath;
 import me.gb2022.mcupdater.Main;
-import me.gb2022.mcupdater.server.ResourceServer;
+import me.gb2022.mcupdater.ResourceServer;
 import me.gb2022.mcupdater.storage.CASResourceStorage;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;

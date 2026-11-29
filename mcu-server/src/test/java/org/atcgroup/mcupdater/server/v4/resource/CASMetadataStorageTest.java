@@ -48,13 +48,12 @@ class CASMetadataStorageTest {
         String sha1 = "a".repeat(40);
         long length = 1L << 34;
         try (var metadata = new CASMetadataStorage(this.directory)) {
-            metadata.put(new CASObjectMeta(length, sha1, "b".repeat(128), "https://example.com/file"));
+            metadata.put(new CASObjectMeta(length, sha1, "b".repeat(128)));
         }
         try (var metadata = new CASMetadataStorage(this.directory)) {
             var info = metadata.get(sha1).orElseThrow();
             assertEquals(length, info.getLength());
             assertEquals("b".repeat(128), info.getSha512());
-            assertEquals("https://example.com/file", info.getSourceLink().orElseThrow());
             assertTrue(metadata.get("c".repeat(40)).isEmpty());
         }
     }
@@ -71,7 +70,6 @@ class CASMetadataStorageTest {
         Path index = Files.writeString(this.directory.resolve("_index.json"), legacy.toString());
         try (var metadata = new CASMetadataStorage(this.directory)) {
             assertEquals(1L << 34, metadata.get(sha1).orElseThrow().getLength());
-            assertTrue(metadata.get(sha1).orElseThrow().getSourceLink().isEmpty());
             metadata.put(new CASObjectMeta(42, sha1, "c".repeat(128)));
         }
         assertEquals(legacy.toString(), Files.readString(index));

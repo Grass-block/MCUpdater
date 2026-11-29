@@ -1,4 +1,4 @@
-package me.gb2022.mcupdater.server.test;
+package me.gb2022.mcupdater.server.network;
 
 import io.netty.bootstrap.Bootstrap;
 import io.netty.bootstrap.ServerBootstrap;
@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Explicitly invoked benchmark, deliberately not a JUnit test. */
-public interface BenchmarkClient {
+public interface RTPBenchmarkClient {
     long MIB = 1024L * 1024;
     long MAX_FILE = 256 * MIB;
     int FILE_COUNT = 256;
@@ -253,7 +253,7 @@ public interface BenchmarkClient {
             command.add(javaExecutable.toString());
             command.add("-cp");
             command.add(System.getProperty("java.class.path"));
-            command.add(BenchmarkServer.class.getName());
+            command.add(RTPBenchmarkServer.class.getName());
             command.add(mode);
             serverProcess = new ProcessBuilder(command).redirectErrorStream(true)
                     .directory(directory.toFile())

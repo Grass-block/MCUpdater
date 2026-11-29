@@ -292,7 +292,7 @@ public final class RTPClient implements AutoCloseable {
                     batch.manifest(manifest);
                 }
             } else if (packet instanceof P72_FTPPayload payload) {
-                this.transferManager.receive(payload).whenComplete((ignored, error) -> {
+                RTPClient.this.transferManager.receive(payload).whenComplete((ignored, error) -> {
                     if (error != null) ctx.fireExceptionCaught(error);
                 });
             } else {
