@@ -2,6 +2,7 @@ package me.gb2022.mcupdater.client.network;
 
 import io.netty.channel.ChannelHandlerContext;
 import me.gb2022.mcupdater.client.MCUpdaterClient;
+import me.gb2022.mcupdater.protocol.P01_ClientHandshake;
 import me.gb2022.mcupdater.protocol.P02_ServerHandshake;
 import me.gb2022.mcupdater.protocol.P11_ChannelHeaders;
 import me.gb2022.mcupdater.protocol.P13_VersionHeaders;
@@ -9,12 +10,18 @@ import me.gb2022.simpnet.packet.Packet;
 import me.gb2022.simpnet.packet.PacketInboundHandler;
 
 import java.util.HashSet;
+import java.util.UUID;
 
 public final class ClientHandler extends PacketInboundHandler {
     private final MCUpdaterClient client;
 
     public ClientHandler(MCUpdaterClient client) {
         this.client = client;
+    }
+
+    @Override
+    public void channelActive(ChannelHandlerContext ctx) {
+        ctx.writeAndFlush(new P01_ClientHandshake(UUID.randomUUID().toString()));
     }
 
     @Override

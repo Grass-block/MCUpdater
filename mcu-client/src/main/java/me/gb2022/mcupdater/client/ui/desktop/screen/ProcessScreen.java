@@ -1,11 +1,11 @@
 package me.gb2022.mcupdater.client.ui.desktop.screen;
 
 
+import me.gb2022.mcupdater.client.ui.TaskListener;
 import me.gb2022.mcupdater.client.ui.desktop.UI;
 import me.gb2022.mcupdater.client.ui.desktop.component.ExtraTaskCard;
 import me.gb2022.mcupdater.client.ui.desktop.component.ImagePanel;
 import me.gb2022.mcupdater.client.ui.desktop.component.SimpleJList;
-import org.atcgroup.mcupdater.client.ui.TaskListener;
 
 import javax.swing.*;
 import javax.swing.border.TitledBorder;
@@ -27,7 +27,6 @@ public final class ProcessScreen extends Screen implements TaskListener {
     private JButton extraTaskTabButton;
     private JPanel extraTaskTab;
     private SimpleJList extraTaskList;
-    private boolean active = false;
     private final Set<ExtraTaskCard> extraTaskHandles = new HashSet<>();
 
     public ProcessScreen() {
@@ -97,14 +96,6 @@ public final class ProcessScreen extends Screen implements TaskListener {
 
     public void setTitle(String title) {
         this.title.setText(title);
-    }
-
-    public void setActive(boolean v) {
-        this.active = v;
-    }
-
-    public boolean isActive() {
-        return this.active;
     }
 
     /**
@@ -313,12 +304,4 @@ public final class ProcessScreen extends Screen implements TaskListener {
         return root;
     }
 
-    public long checkAllWorkDiff() {
-        var l = 0L;
-        for (var t : new HashSet<>(this.extraTaskHandles)) {
-            l += t.checkWorkDiff();
-        }
-
-        return l;
-    }
 }

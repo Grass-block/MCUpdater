@@ -1,8 +1,8 @@
 package me.gb2022.mcupdater.client.ui.desktop.screen;
 
+import me.gb2022.mcupdater.client.MCUpdaterClient;
 import me.gb2022.mcupdater.client.ui.desktop.UI;
 import me.gb2022.mcupdater.client.ui.desktop.component.ImagePanel;
-import org.atcgroup.mcupdater.client.MCUpdaterClient;
 
 import javax.swing.*;
 import javax.swing.plaf.FontUIResource;
@@ -22,8 +22,8 @@ public final class WelcomeScreen extends Screen {
 
     }
 
-    public WelcomeScreen(Runnable next) {
-        this.clientName.setText(MCUpdaterClient.instance().config().brand());
+    public WelcomeScreen(Runnable next, MCUpdaterClient client) {
+        this.clientName.setText(client.getConfig().brand());
         this.startButton.addActionListener(e -> next.run());
         this.background.paintImage(UI.background());
         this.clientIcon.paintImage(UI.image("/icon.png"));

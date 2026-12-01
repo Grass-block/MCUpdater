@@ -5,8 +5,6 @@ import me.gb2022.mcupdater.client.ClientError;
 import me.gb2022.mcupdater.client.ClientVersionRecord;
 import me.gb2022.mcupdater.client.ui.desktop.NotificationService;
 import me.gb2022.mcupdater.client.ui.desktop.screen.ProcessScreen;
-import me.gb2022.mcupdater.client.ui.desktop.screen.UpdateLogScreen;
-import me.gb2022.mcupdater.client.ui.desktop.screen.WelcomeScreen;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.atcgroup.mcupdater.UpdateHeader;
@@ -92,7 +90,7 @@ public final class MCUpdaterClient {
 
         if (this.info.isInvalid()) {
             try {
-                this.window.setScreen(new WelcomeScreen(this::requestConfig));
+               // this.window.setScreen(new WelcomeScreen(this::requestConfig));
             } catch (Throwable e) {
                 e.printStackTrace();
             }
@@ -203,7 +201,7 @@ public final class MCUpdaterClient {
         this.lock.resume();
         NotificationService.getInstance().notify("客户端更新完成", "客户端资源更新完成，游戏即将启动 :D");
 
-        this.window.setScreen(new UpdateLogScreen(this.header.getVersions()));
+        //this.window.setScreen(new UpdateLogScreen(this.header.getVersions()));
     }
 
     public void handleConfigReceived(P20_ChannelHeaders message) {

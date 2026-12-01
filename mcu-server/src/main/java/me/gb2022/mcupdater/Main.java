@@ -2,6 +2,7 @@ package me.gb2022.mcupdater;
 
 import me.gb2022.commons.file.FilePath;
 import me.gb2022.mcupdater.cdn.MCUpdaterCDNServer;
+import me.gb2022.mcupdater.server.MCUpdaterServer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -14,32 +15,48 @@ public interface Main {
     Logger LOGGER = LogManager.getLogger("BOOT");
 
     static void main(String[] args) {
+        if (args.length == 0) {
+            nagBootOpts();
+            LOGGER.info("Find no params, using default boot options: '--server'(run as server)");
+            args = new String[]{"--server"};
+        }
+
         if (args.length != 1) {
             nagBootOpts();
             return;
         }
 
         if (args[0].equals("--cdn")) {
+            started();
             new MCUpdaterCDNServer().run();
             return;
         }
         if (args[0].equals("--server")) {
+            started();
+            new MCUpdaterServer().start();
             return;
         }
 
         nagBootOpts();
     }
 
+    static void started(){
+        LOGGER.info("Booting up server, please wait...\n\n\n\n\n");
+        for (var s : ProductInfo.logo("Server/CDN bundle").split("\n")) {
+            LOGGER.info(s);
+        }
+    }
+
     static void nagBootOpts() {
-        LOGGER.error("=======================[ERROR]=======================");
+        LOGGER.error("======================= BOOT Options =======================");
         LOGGER.error("Please specify boot option in program param:");
         LOGGER.error("  1) '--server' to run as server");
         LOGGER.error("  2) '--cdn' to run as cdn server");
-        LOGGER.error("  3) remain no param to let server control.");
-        LOGGER.error("=====================================================");
+        LOGGER.error("  3) remain no param (default value: server).");
+        LOGGER.error("============================================================");
     }
 
-    static boolean loadConfig(String name,YamlConfiguration config) {
+    static boolean loadConfig(String name, YamlConfiguration config) {
         var configFile = FilePath.RUNTIME.append(name).file();
 
         if (!configFile.exists() || configFile.length() == 0) {

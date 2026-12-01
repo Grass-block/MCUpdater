@@ -6,17 +6,18 @@ import me.gb2022.mcupdater.client.ClientConfig;
 import me.gb2022.mcupdater.client.ClientError;
 import me.gb2022.mcupdater.client.ui.desktop.MainWindow;
 import me.gb2022.mcupdater.client.ui.desktop.NotificationService;
+import me.gb2022.mcupdater.client.ui.desktop.component.ExtraTaskCard;
 import me.gb2022.mcupdater.client.ui.desktop.screen.*;
 import me.gb2022.mcupdater.data.ChannelMetadata;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import javax.swing.*;
-import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
-import java.util.Properties;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class DesktopClientUI extends ClientUI {
@@ -24,23 +25,29 @@ public final class DesktopClientUI extends ClientUI {
 
     private final MainWindow window = new MainWindow(this);
     private final ProcessScreen processScreen = new ProcessScreen();
+    private final Map<String, ExtraTaskCard> extraTaskCards = new ConcurrentHashMap<>();
     private boolean disposed = false;
 
-    @Override
-    public void init() {
+    @UIPreload
+    public static void preload() {
         try {
+            //var properties = new Properties();
+            //properties.load(Main.class.getResourceAsStream("/theme.properties"));
+            //for (var key : properties.keySet()) {
+            //UIManager.put(key, Color.decode(properties.getProperty(key.toString())));
+            //}
+
             JFrame.setDefaultLookAndFeelDecorated(true);
             UIManager.setLookAndFeel(new FlatLightLaf());
-
-            var properties = new Properties();
-            //properties.load(Main.class.getResourceAsStream("/theme.properties"));
-            for (var key : properties.keySet()) {
-                UIManager.put(key, Color.decode(properties.getProperty(key.toString())));
-            }
+            LOGGER.info("Loaded {} as default UI theme", UIManager.getLookAndFeel().getName());
         } catch (Exception ex) {
             LOGGER.error("Failed to initialize LaF", ex);
         }
+    }
 
+
+    @Override
+    public void init() {
         this.window.init();
         this.window.setScreen(new StartScreen(this.getClient()));
     }
@@ -56,9 +63,9 @@ public final class DesktopClientUI extends ClientUI {
     public boolean handleServerConnected() {
         if (this.getClient().getLocalVersionInfo().isInvalid()) {
             try {
-                this.window.setScreen(new WelcomeScreen(this.getClient()::requestConfig));
+                this.window.setScreen(new WelcomeScreen(this.getClient()::requestConfig, this.getClient()));
             } catch (Throwable e) {
-                e.printStackTrace();
+                LOGGER.catching(e);
             }
             return false;
         }
@@ -111,7 +118,7 @@ public final class DesktopClientUI extends ClientUI {
         }
 
         this.window.getHandle().removeKeyListener(listener);
-        return false;
+        return true;
     }
 
     @Override
@@ -122,7 +129,7 @@ public final class DesktopClientUI extends ClientUI {
             default -> "发生了未知错误，请联系服务器管理员。";
         };
 
-        this.window.setScreen(new ErrorScreen(message,this.getClient()));
+        this.window.setScreen(new ErrorScreen(message, this.getClient()));
     }
 
     @Override
@@ -137,12 +144,6 @@ public final class DesktopClientUI extends ClientUI {
         this.window.setScreen(new InstallConfigScreen(metadata, i, this.getClient()::requestUpdate));
     }
 
-
-    @Override
-    public void handleSubProgressReport(String holder, String title, long work, long total) {
-        //todo: sub-progress
-    }
-
     @Override
     public void handleUpdateComplete(UpdateHeader header) {
         if (header.getVersions().isEmpty()) {
@@ -152,14 +153,25 @@ public final class DesktopClientUI extends ClientUI {
             return;
         }
 
-        this.window.setScreen(new UpdateLogScreen(header.getVersions()));
+        this.window.setScreen(new UpdateLogScreen(this.getClient(), header.getVersions()));
         NotificationService.getInstance().notify("客户端更新完成", "客户端资源更新完成，游戏即将启动 :D");
     }
 
     @Override
-    public void removeSubProgressReport(String uuid) {
-
+    public void handleSubProgressReport(String holder, String title, long work, long total) {
+        var card = this.extraTaskCards.computeIfAbsent(holder, (s) -> this.processScreen.addTrackingTask());
+        card.setProgressTitle(title);
+        card.setProgress((int) (work * 100 / total));
     }
+
+    @Override
+    public void removeSubProgressReport(String uuid) {
+        if (this.extraTaskCards.containsKey(uuid)) {
+            var card = this.extraTaskCards.remove(uuid);
+            card.close();
+        }
+    }
+
 
     public void attemptClose() {
         if (this.disposed) {

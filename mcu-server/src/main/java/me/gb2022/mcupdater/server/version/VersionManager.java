@@ -97,6 +97,7 @@ public final class VersionManager {
         }
     }
 
+
     //======================================================
     // Version create
     //======================================================
@@ -268,6 +269,10 @@ public final class VersionManager {
         var install = createInstallVersionToHead(channel);
         var container = new ArrayList<VersionInfo>();
 
+        if(install==null){
+            return container;
+        }
+
         if (data.isEmpty()) {
             if (timestamp < install.getTimestamp()) {
                 container.add(install);
@@ -302,7 +307,8 @@ public final class VersionManager {
         }
 
         if (latest == null) {
-            throw new IllegalStateException("No HEAD version for target! THIS SHOULD NEVER HAPPEN!");
+            LOGGER.error("No HEAD version for requested channel '{}'! THIS SHOULD NEVER HAPPEN!!", channel);
+            return null;
         }
 
         var install = getVersionsByChannel(channel).get("__install");
@@ -315,10 +321,6 @@ public final class VersionManager {
                 install.getUpdate(),
                 install.getDelete()
         );
-    }
-
-    public Pipeline<ResourceAnalyzer> getResourceHandlerPipeline() {
-        return resourceHandlerPipeline;
     }
 
 
@@ -356,10 +358,6 @@ public final class VersionManager {
         return result;
     }
 
-    public Pipeline<StorageAppender> getStorageAppenderPipeline() {
-        return storageAppenderPipeline;
-    }
-
     private CompiledVersionData composeVersionData(List<VersionInfo> versions) {
         versions.sort(Comparator.comparingLong(VersionInfo::getTimestamp));
 
@@ -383,7 +381,6 @@ public final class VersionManager {
         return result;
     }
 
-
     public String getVersionLog(String channel, String version) {
         var file = FilePath.RUNTIME.append("version-log").append(channel + "_" + version + ".txt").file();
 
@@ -398,7 +395,17 @@ public final class VersionManager {
         }
     }
 
+
+
     public Map<String, FileSource> getSources() {
         return sources;
+    }
+
+    public Pipeline<ResourceAnalyzer> getResourceHandlerPipeline() {
+        return resourceHandlerPipeline;
+    }
+
+    public Pipeline<StorageAppender> getStorageAppenderPipeline() {
+        return storageAppenderPipeline;
     }
 }

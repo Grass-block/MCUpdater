@@ -1,4 +1,4 @@
-package org.atcgroup.mcupdater.client.ui;
+package me.gb2022.mcupdater.client.ui;
 
 public interface TaskListener {
     void setProgress(int progress);

@@ -18,6 +18,7 @@ public final class MCUpdaterServer {
     private final NetworkServer networkServer = new NetworkServer();
     private final YamlConfiguration config = new YamlConfiguration();
     private final VersionManager versionManager = new VersionManager(this);
+    private final DefaultConsoleController consoleHandler = new DefaultConsoleController(this);
     private final CASResourceStorage storage;
     private final ResourceServer resourceServer;
 
@@ -31,6 +32,7 @@ public final class MCUpdaterServer {
         Main.loadConfig("server-config.yml", this.config);
 
         this.versionManager().init();
+        this.consoleHandler.init();
 
         Thread.ofVirtual().name("mcu-nio-holder").start(() -> {
             try {
@@ -62,6 +64,6 @@ public final class MCUpdaterServer {
     }
 
     public ConfigurationSection config() {
-        return this.config.getConfigurationSection("server-config");
+        return this.config.getConfigurationSection("config");
     }
 }

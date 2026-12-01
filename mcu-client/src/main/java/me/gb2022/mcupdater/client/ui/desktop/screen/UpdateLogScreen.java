@@ -1,11 +1,11 @@
 package me.gb2022.mcupdater.client.ui.desktop.screen;
 
+import me.gb2022.mcupdater.client.MCUpdaterClient;
 import me.gb2022.mcupdater.client.ui.desktop.UI;
 import me.gb2022.mcupdater.client.ui.desktop.component.ImagePanel;
 import me.gb2022.mcupdater.client.ui.desktop.component.SimpleJList;
 import me.gb2022.mcupdater.client.ui.desktop.component.UpdateInfoCard;
-import org.atcgroup.mcupdater.CompiledVersionData;
-import org.atcgroup.mcupdater.client.MCUpdaterClient;
+import me.gb2022.mcupdater.data.CompiledVersionData;
 
 import javax.swing.*;
 import javax.swing.plaf.FontUIResource;
@@ -15,13 +15,14 @@ import java.util.Locale;
 import java.util.Set;
 
 public final class UpdateLogScreen extends Screen {
+    private final MCUpdaterClient client;
     private JTabbedPane tabs;
     private JPanel root;
     private JButton confirmButton;
 
 
-    public UpdateLogScreen(Set<CompiledVersionData> message) {
-        super();
+    public UpdateLogScreen(MCUpdaterClient client, Set<CompiledVersionData> message) {
+        this.client = client;
 
         $$$setupUI$$$();
         for (var cvd : message) {
@@ -36,10 +37,10 @@ public final class UpdateLogScreen extends Screen {
                 root.add(new UpdateInfoCard(v, logs.get(v)).$$$getRootComponent$$$());
             }
 
-            this.tabs.addTab(display, root);
+            this.tabs.addTab(display.get(), root);
         }
 
-        this.confirmButton.addActionListener(e -> MCUpdaterClient.instance().dispose());
+        this.confirmButton.addActionListener(e -> this.client.dispose());
     }
 
     private void createUIComponents() {

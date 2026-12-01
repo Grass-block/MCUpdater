@@ -112,7 +112,7 @@ public interface AssetDownloadResolver {
                 processor.createMainTask((callback) -> {
                     var meta = client.getServerInfo();
                     var address = new InetSocketAddress(meta.getCdnHost(), meta.getCdnPort());
-                    try (var c = new RTPClient(ClientFilePath.CACHE);
+                    try (var c = new RTPClient(ClientFilePath.CACHE, true);
                          var connection = RTPClient.runStandalone(c, address)) {
                         c.runInit().toCompletableFuture().get();
 
@@ -131,7 +131,9 @@ public interface AssetDownloadResolver {
                 if (missing.isEmpty()) return;
                 var channel = client.getConnector().channel();
                 var pipe = channel.pipeline();
-                try (var c = new RTPClient(ClientFilePath.CACHE)) {
+                // Production listeners have no separate Worker-to-Master association protocol.
+                // Reuse the established Master for both RTP control and B-FTP payloads.
+                try (var c = new RTPClient(ClientFilePath.CACHE, true)) {
                     var handler = c.masterHandler();
                     try {
                         // handlerAdded must run on the EventLoop before runInit reads its Channel.
@@ -178,7 +180,7 @@ public interface AssetDownloadResolver {
                     batchTotal.set(progress.totalBytes());
                     long received = Math.addExact(previousBytes, progress.receivedBytes());
                     long total = Math.addExact(previousTotal, progress.totalBytes());
-                    var message = "%s [%s/%s]".formatted(title, received, total);
+                    var message = "%s [%.2f/%.2f MiB]".formatted(title, received/1048576F, total/1048576F);
                     if (multipleBatches) {
                         double fraction = progress.completed() ? 1.0 : progress.totalBytes() == 0 ? 0.0
                                 : Math.min(1.0, (double) progress.receivedBytes() / progress.totalBytes());

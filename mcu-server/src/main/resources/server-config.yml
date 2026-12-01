@@ -51,5 +51,5 @@ config:
       path: "E:/Java/Projects/MCUpdater/test/server/instance"
       filters:
         - { type: blacklist, paths: [ '/mods/[S]' ] }
-        - { type: whitelist, paths: [ '/mods]' ] }
+        - { type: whitelist, paths: [ '/mods' ] }
         - { type: blacklist, paths: [ '/' ] }

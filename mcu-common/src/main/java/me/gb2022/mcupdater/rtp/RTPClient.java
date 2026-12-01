@@ -249,17 +249,33 @@ public final class RTPClient implements AutoCloseable {
     }
 
     private final class MasterConnectionHandler extends PacketInboundHandler {
+        private FileReceiver masterReceiver;
+
         @Override
         public void handlerAdded(ChannelHandlerContext ctx) {
+            if (useMasterAsWorker) {
+                // Range scheduling, backpressure and disconnect handling all live in FileReceiver.
+                // Install it before this handler so Master payloads use the same receive path as Workers.
+                this.masterReceiver = new FileReceiver(transferManager);
+                ctx.pipeline().addBefore(ctx.name(), null, this.masterReceiver);
+            }
             if (ctx.channel().isActive()) {
                 this.channel = ctx.channel();
             }
         }
 
+        @Override
+        public void handlerRemoved(ChannelHandlerContext ctx) {
+            if (this.masterReceiver != null && ctx.pipeline().context(this.masterReceiver) != null) {
+                ctx.pipeline().remove(this.masterReceiver);
+            }
+            this.masterReceiver = null;
+        }
+
         private volatile Channel channel;
 
         @Override
-        public void channelActive(ChannelHandlerContext ctx) throws Exception {
+        public void channelActive(ChannelHandlerContext ctx){
             this.channel = ctx.channel();
             ctx.fireChannelActive();
         }
@@ -292,7 +308,7 @@ public final class RTPClient implements AutoCloseable {
                     batch.manifest(manifest);
                 }
             } else if (packet instanceof P72_FTPPayload payload) {
-                RTPClient.this.transferManager.receive(payload).whenComplete((ignored, error) -> {
+                RTPClient.this.acceptChunk(payload).whenComplete((ignored, error) -> {
                     if (error != null) ctx.fireExceptionCaught(error);
                 });
             } else {

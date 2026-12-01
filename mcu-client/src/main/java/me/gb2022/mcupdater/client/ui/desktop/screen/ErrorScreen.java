@@ -1,5 +1,6 @@
 package me.gb2022.mcupdater.client.ui.desktop.screen;
 
+import me.gb2022.mcupdater.client.MCUpdaterClient;
 import me.gb2022.mcupdater.client.ui.desktop.UI;
 import me.gb2022.mcupdater.client.ui.desktop.component.ImagePanel;
 
@@ -16,7 +17,7 @@ public final class ErrorScreen extends Screen {
     private JButton quitButton;
     private JButton continueButton;
 
-    public ErrorScreen(String message, me.gb2022.mcupdater.client.MCUpdaterClient client) {
+    public ErrorScreen(String message, MCUpdaterClient client) {
         this.errorMessage.setText(message);
         this.icon.paintImage(UI.image("/error.png"));
         this.quitButton.addActionListener(e -> System.exit(0));
