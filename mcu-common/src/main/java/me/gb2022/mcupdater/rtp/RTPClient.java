@@ -12,6 +12,8 @@ import me.gb2022.mcupdater.protocol.MCUProtocol;
 import me.gb2022.mcupdater.rtp.protocol.P60_RTPProtocolInit;
 import me.gb2022.mcupdater.rtp.protocol.P61_RTPProtocolInfo;
 import me.gb2022.mcupdater.rtp.protocol.P63_RTPBatchResponse;
+import me.gb2022.mcupdater.rtp.protocol.P65_ResourceSizeRequest;
+import me.gb2022.mcupdater.rtp.protocol.P66_ResourceSizeResult;
 import me.gb2022.mcupdater.rtp.protocol.P72_FTPPayload;
 import me.gb2022.simpnet.packet.Packet;
 import me.gb2022.simpnet.packet.PacketInboundHandler;
@@ -74,6 +76,7 @@ public final class RTPClient implements AutoCloseable {
 
 
     private CompletableFuture<P61_RTPProtocolInfo> initialization;
+    private CompletableFuture<Long> sizeEstimate;
     private java.util.concurrent.ScheduledFuture<?> initTimeout;
 
 
@@ -142,6 +145,21 @@ public final class RTPClient implements AutoCloseable {
             }
         });
         return future;
+    }
+
+    public synchronized CompletableFuture<Long> requestResourceSize(String[] resourceIds) {
+        var channel = this.masterHandler.channel;
+        if (this.closed || channel == null || !channel.isActive() || this.initialization == null
+                || !this.initialization.isDone() || this.initialization.isCompletedExceptionally()) {
+            throw new IllegalStateException("RTP initialization has not completed");
+        }
+        if (this.sizeEstimate != null && !this.sizeEstimate.isDone()) throw new IllegalStateException("A size estimate is already active");
+        this.sizeEstimate = new CompletableFuture<>();
+        var pending = this.sizeEstimate;
+        channel.writeAndFlush(new P65_ResourceSizeRequest(java.util.List.of(resourceIds))).addListener(sent -> {
+            if (!sent.isSuccess()) pending.completeExceptionally(sent.cause());
+        });
+        return pending;
     }
 
     private RTPClient(FilePath workingDirectory, TransferManager transferManager, boolean ownsManager, boolean useMasterAsWorker) {
@@ -306,6 +324,10 @@ public final class RTPClient implements AutoCloseable {
                 }
                 if (batch != null) {
                     batch.manifest(manifest);
+                }
+            } else if (packet instanceof P66_ResourceSizeResult estimate) {
+                synchronized (RTPClient.this) {
+                    if (sizeEstimate != null) sizeEstimate.complete(estimate.getTotalSize());
                 }
             } else if (packet instanceof P72_FTPPayload payload) {
                 RTPClient.this.acceptChunk(payload).whenComplete((ignored, error) -> {

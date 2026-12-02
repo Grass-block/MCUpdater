@@ -6,11 +6,15 @@ import me.gb2022.mcupdater.protocol.P30_CDNAuthenticate;
 import me.gb2022.mcupdater.protocol.P31_CDNAuthenticationResult;
 import me.gb2022.mcupdater.protocol.P32_CASInventorySync;
 import me.gb2022.mcupdater.protocol.P33_CDNUploadProcessReport;
+import me.gb2022.mcupdater.protocol.CDNAuthentication;
+import me.gb2022.mcupdater.protocol.P3A_CDNAuthenticationChallenge;
+import me.gb2022.mcupdater.protocol.P3B_CDNAuthenticationProof;
 import me.gb2022.mcupdater.rtp.RTPClient;
 import me.gb2022.mcupdater.rtp.TransferBatchResult;
 import me.gb2022.mcupdater.storage.CASResourceStorage;
 import me.gb2022.simpnet.packet.Packet;
 import me.gb2022.simpnet.packet.PacketInboundHandler;
+import org.atcgroup.mcupdater.util.FileDigest;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +32,9 @@ final class CDNTransferHandler extends PacketInboundHandler {
     private final ExecutorService sync = Executors.newSingleThreadExecutor(r -> new Thread(r, "cdn-cas-sync"));
     private boolean authenticated;
     private boolean syncing;
+    private String pendingServerId;
+    private byte[] pendingNonce;
+    private ScheduledFuture<?> authenticationTimeout;
     private RTPClient client;
     private final AtomicReference<P33_CDNUploadProcessReport> progress = new AtomicReference<>();
     private ScheduledFuture<?> reporter;
@@ -40,19 +47,45 @@ final class CDNTransferHandler extends PacketInboundHandler {
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, Packet packet) {
         if (packet instanceof P30_CDNAuthenticate auth) {
-            if (authenticated || syncing) {
+            if (authenticated || syncing || pendingNonce != null) {
                 ctx.close();
                 return;
             }
-            String expected = loginRecords.get(auth.serverId());
-            authenticated = expected != null && java.security.MessageDigest.isEqual(expected.getBytes(java.nio.charset.StandardCharsets.UTF_8), auth.token()
-                                                                                                                                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            ctx.writeAndFlush(new P31_CDNAuthenticationResult(authenticated, authenticated ? "accepted" : "invalid serverId or token"))
-               .addListener(sent -> {
-                   if (!sent.isSuccess() || !authenticated) {
-                       ctx.close();
-                   }
-               });
+            this.pendingServerId = auth.serverId();
+            this.pendingNonce = P3A_CDNAuthenticationChallenge.create().nonce();
+            this.authenticationTimeout = ctx.executor().schedule(() -> {
+                if (!this.authenticated && this.pendingNonce != null) {
+                    ctx.close();
+                }
+            }, 15, TimeUnit.SECONDS);
+            ctx.writeAndFlush(new P3A_CDNAuthenticationChallenge(this.pendingNonce)).addListener(sent -> {
+                if (!sent.isSuccess()) {
+                    ctx.close();
+                }
+            });
+        } else if (packet instanceof P3B_CDNAuthenticationProof proof) {
+            if (authenticated || syncing || pendingNonce == null || pendingServerId == null) {
+                ctx.close();
+                return;
+            }
+            var serverId = this.pendingServerId;
+            var nonce = this.pendingNonce;
+            // Consume the challenge before checking the proof so it cannot be submitted twice.
+            this.pendingServerId = null;
+            this.pendingNonce = null;
+            if (this.authenticationTimeout != null) {
+                this.authenticationTimeout.cancel(false);
+                this.authenticationTimeout = null;
+            }
+            var token = this.loginRecords.get(serverId);
+            this.authenticated = CDNAuthentication.verify(serverId, token, nonce, proof.proof());
+            ctx.writeAndFlush(new P31_CDNAuthenticationResult(this.authenticated,
+                    this.authenticated ? "accepted" : "invalid serverId or proof"))
+                    .addListener(sent -> {
+                        if (!sent.isSuccess() || !this.authenticated) {
+                            ctx.close();
+                        }
+                    });
         } else if (packet instanceof P32_CASInventorySync inventory) {
             if (!authenticated || syncing) {
                 ctx.close();
@@ -83,8 +116,11 @@ final class CDNTransferHandler extends PacketInboundHandler {
             long totalBytes = 0;
             for (var object : inventory.objects()) {
                 var local = storage.getResourceInfo(object.sha1());
-                if (local.isEmpty() || local.get().getLength() != object.size() || storage.getResource(object.sha1())
-                                                                                          .isEmpty()) {
+                var localFile = storage.getResource(object.sha1());
+                boolean validLocal = local.isPresent() && local.get().getLength() == object.size()
+                        && localFile.isPresent() && localFile.get().length() == object.size()
+                        && java.util.HexFormat.of().formatHex(FileDigest.calculateSHA1(localFile.get())).equals(object.sha1());
+                if (!validLocal) {
                     missing.add(object.sha1());
                     sizes.put(object.sha1(), object.size());
                     totalBytes = Math.addExact(totalBytes, object.size());
@@ -141,6 +177,10 @@ final class CDNTransferHandler extends PacketInboundHandler {
     @Override
     public void channelInactive(ChannelHandlerContext ctx) {
         stopReporter();
+        if (this.authenticationTimeout != null) {
+            this.authenticationTimeout.cancel(false);
+            this.authenticationTimeout = null;
+        }
         if (client != null) {
             client.close();
         }

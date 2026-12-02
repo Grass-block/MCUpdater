@@ -37,7 +37,9 @@ public final class CASResourceStorage implements AutoCloseable {
         var destination = object(sha1);
         synchronized (resourceMonitor(destination)) {
             this.metadata.ensureOpen();
-            if (this.metadata.get(sha1).isPresent() && destination.isFile()) {
+            var existing = this.metadata.get(sha1);
+            if (existing.isPresent() && destination.isFile() && destination.length() == existing.get().getLength()
+                    && sha1.equals(HexFormat.of().formatHex(FileDigest.calculateSHA1(destination)))) {
                 return;
             }
 

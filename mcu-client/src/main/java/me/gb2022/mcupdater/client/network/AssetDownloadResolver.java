@@ -7,6 +7,7 @@ import me.gb2022.mcupdater.client.util.TaskBatch;
 import me.gb2022.mcupdater.data.VersionAsset;
 import me.gb2022.mcupdater.rtp.RTPClient;
 import me.gb2022.mcupdater.rtp.protocol.P62_RTPBatchRequest;
+import me.gb2022.mcupdater.rtp.protocol.P65_ResourceSizeRequest;
 import org.atcgroup.mcupdater.network.RangeDownloader;
 import org.atcgroup.mcupdater.util.FileDigest;
 
@@ -16,7 +17,9 @@ import java.nio.file.Files;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 
-/** Resolves remote assets into verified local resources before applying an update. */
+/**
+ * Resolves remote assets into verified local resources before applying an update.
+ */
 public interface AssetDownloadResolver {
     AssetDownloadResolver[] ITEMS = {new HttpDownloadResolver(), new RTPDownloadResolver()};
 
@@ -54,7 +57,9 @@ public interface AssetDownloadResolver {
                     try {
                         download(h, t);
                     } catch (Exception e) {
-                        if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                        if (e instanceof InterruptedException) {
+                            Thread.currentThread().interrupt();
+                        }
                         throw new RuntimeException("Failed to download file: " + h.getUrl(), e);
                     }
                 });
@@ -105,7 +110,9 @@ public interface AssetDownloadResolver {
                 assets.remove();
             }
 
-            if (generated.isEmpty()) return;
+            if (generated.isEmpty()) {
+                return;
+            }
             var cdn = client.getServerInfo().hasCDNServer();
 
             if (cdn) {
@@ -113,13 +120,15 @@ public interface AssetDownloadResolver {
                     var meta = client.getServerInfo();
                     var address = new InetSocketAddress(meta.getCdnHost(), meta.getCdnPort());
                     try (var c = new RTPClient(ClientFilePath.CACHE, true);
-                         var connection = RTPClient.runStandalone(c, address)) {
+                         var ignored = RTPClient.runStandalone(c, address)) {
                         c.runInit().toCompletableFuture().get();
 
                         missing.addAll(downloadBatches(c, generated, callback, "正在下载文件(1/2)"));
 
                     } catch (Exception e) {
-                        if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                        if (e instanceof InterruptedException) {
+                            Thread.currentThread().interrupt();
+                        }
                         throw new RuntimeException("CDN resource download failed", e);
                     }
                 });
@@ -128,7 +137,9 @@ public interface AssetDownloadResolver {
             }
 
             processor.createMainTask((callback) -> {
-                if (missing.isEmpty()) return;
+                if (missing.isEmpty()) {
+                    return;
+                }
                 var channel = client.getConnector().channel();
                 var pipe = channel.pipeline();
                 // Production listeners have no separate Worker-to-Master association protocol.
@@ -147,11 +158,15 @@ public interface AssetDownloadResolver {
                     } finally {
                         // Remove on the EventLoop even if this waiting thread was interrupted.
                         channel.eventLoop().submit(() -> {
-                            if (pipe.context(handler) != null) pipe.remove(handler);
+                            if (pipe.context(handler) != null) {
+                                pipe.remove(handler);
+                            }
                         }).syncUninterruptibly();
                     }
                 } catch (Exception e) {
-                    if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                    if (e instanceof InterruptedException) {
+                        Thread.currentThread().interrupt();
+                    }
                     throw new RuntimeException("Origin resource download failed", e);
                 }
             });
@@ -161,38 +176,27 @@ public interface AssetDownloadResolver {
                                                    TaskBatch.Task callback, String title) throws Exception {
             var ids = List.copyOf(resourceIds);
             var missing = new HashSet<String>();
+            long totalBytes = 0;
+            for (int offset = 0; offset < ids.size(); ) {
+                int end = offset + Math.min(P65_ResourceSizeRequest.MAX_FILES, ids.size() - offset);
+                totalBytes = Math.addExact(totalBytes, client.requestResourceSize(ids.subList(offset, end)
+                                                                                     .toArray(String[]::new)).get());
+                offset = end;
+            }
             long receivedBytes = 0;
-            long knownTotalBytes = 0;
-            boolean multipleBatches = ids.size() > P62_RTPBatchRequest.MAX_FILES;
-            // Later manifests have unknown byte totals. Reserve a fixed progress interval for
-            // each resource, then interpolate by bytes within each batch to avoid regression.
-            final long progressScale = 1_000_000L;
-            for (int offset = 0; offset < ids.size();) {
+            for (int offset = 0; offset < ids.size(); ) {
                 int end = offset + Math.min(P62_RTPBatchRequest.MAX_FILES, ids.size() - offset);
-                int completedResources = offset;
-                int batchSize = end - offset;
                 long previousBytes = receivedBytes;
-                long previousTotal = knownTotalBytes;
                 var batchReceived = new AtomicLong();
-                var batchTotal = new AtomicLong();
+                long finalTotalBytes = totalBytes;
                 var result = client.requestFiles(ids.subList(offset, end).toArray(String[]::new), progress -> {
                     batchReceived.set(progress.receivedBytes());
-                    batchTotal.set(progress.totalBytes());
                     long received = Math.addExact(previousBytes, progress.receivedBytes());
-                    long total = Math.addExact(previousTotal, progress.totalBytes());
-                    var message = "%s [%.2f/%.2f MiB]".formatted(title, received/1048576F, total/1048576F);
-                    if (multipleBatches) {
-                        double fraction = progress.completed() ? 1.0 : progress.totalBytes() == 0 ? 0.0
-                                : Math.min(1.0, (double) progress.receivedBytes() / progress.totalBytes());
-                        long work = completedResources * progressScale + (long) (batchSize * progressScale * fraction);
-                        callback.reportProgress(message, work, ids.size() * progressScale);
-                    } else {
-                        callback.reportProgress(message, received, total);
-                    }
+                    var message = "%s [%.2f/%.2f MiB]".formatted(title, received / 1048576F, finalTotalBytes / 1048576F);
+                    callback.reportProgress(message, received, finalTotalBytes);
                 }).get();
                 missing.addAll(result.missingIds());
                 receivedBytes = Math.addExact(receivedBytes, batchReceived.get());
-                knownTotalBytes = Math.addExact(knownTotalBytes, batchTotal.get());
                 offset = end;
             }
             return missing;

@@ -80,7 +80,7 @@ class RTPMasterConnectionTest {
                     assertNull(channel.pipeline().context(FileReceiver.class), "Removing RTP must remove its data handler");
                     assertTrue(channel.isActive());
                 } else {
-                    try (var connection = RTPClient.runStandalone(client,
+                    try (var ignored = RTPClient.runStandalone(client,
                             (java.net.InetSocketAddress) listener.localAddress())) {
                         verifyTransfer(client, small, large, empty, missing, connections);
                     }
@@ -107,6 +107,8 @@ class RTPMasterConnectionTest {
     private void verifyTransfer(RTPClient client, byte[] small, byte[] large, byte[] empty,
                                 String missing, AtomicInteger connections) throws Exception {
         assertFalse(await(client.runInit()).supportsHTTP());
+        assertEquals(small.length + large.length + empty.length,
+                await(client.requestResourceSize(new String[]{hash(small), hash(large), hash(empty), missing})));
         var updates = new CopyOnWriteArrayList<TransferProgress>();
         var result = await(client.requestFiles(new String[]{hash(small), hash(large), hash(empty), missing}, updates::add));
         assertArrayEquals(small, Files.readAllBytes(result.files().get(hash(small))));

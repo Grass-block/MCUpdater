@@ -23,6 +23,10 @@ class TransferProtocolTest {
     void registryRoundTripsAllPacketTypes() {
         assertEquals(java.util.List.of("a".repeat(40), "b".repeat(40)), roundTrip(new P62_RTPBatchRequest("batch",
                 java.util.List.of("a".repeat(40), "b".repeat(40)))).getResourceIds());
+        var sizeRequest = roundTrip(new P65_ResourceSizeRequest(java.util.List.of("a".repeat(40), "b".repeat(40))));
+        assertEquals(java.util.List.of("a".repeat(40), "b".repeat(40)), sizeRequest.getResourceIds());
+        var sizeResponse = roundTrip(new P66_ResourceSizeResult(123456));
+        assertEquals(123456, sizeResponse.getTotalSize());
         var offered = new P63_RTPBatchResponse.File("a".repeat(40), "task-a", 123, "a".repeat(40));
         var manifest = roundTrip(new P63_RTPBatchResponse("batch", java.util.List.of(offered),
                 java.util.List.of("b".repeat(40)), false));
@@ -59,6 +63,8 @@ class TransferProtocolTest {
         }
         assertThrows(IllegalArgumentException.class, () -> new P63_RTPBatchResponse.File(
                 "a".repeat(40), "task", 1, "b".repeat(40)));
+        assertThrows(IllegalArgumentException.class, () -> new P66_ResourceSizeResult(-1));
+        assertThrows(IllegalArgumentException.class, () -> new P65_ResourceSizeRequest(java.util.Collections.nCopies(33, "a".repeat(40))));
     }
 
     @Test

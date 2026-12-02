@@ -10,6 +10,9 @@ import me.gb2022.mcupdater.protocol.P30_CDNAuthenticate;
 import me.gb2022.mcupdater.protocol.P31_CDNAuthenticationResult;
 import me.gb2022.mcupdater.protocol.P32_CASInventorySync;
 import me.gb2022.mcupdater.protocol.P33_CDNUploadProcessReport;
+import me.gb2022.mcupdater.protocol.CDNAuthentication;
+import me.gb2022.mcupdater.protocol.P3A_CDNAuthenticationChallenge;
+import me.gb2022.mcupdater.protocol.P3B_CDNAuthenticationProof;
 import me.gb2022.mcupdater.rtp.RTPServer;
 import me.gb2022.mcupdater.storage.CASResourceStorage;
 import me.gb2022.simpnet.packet.Packet;
@@ -126,6 +129,7 @@ public interface CDNClient {
         private final RTPServer rtp;
         private final CompletableFuture<Void> completion;
         private boolean authenticated;
+        private boolean proofSent;
         private java.util.concurrent.ScheduledFuture<?> authTimeout;
 
         private AuthenticationHandler(String serverId, String token, P32_CASInventorySync inventory, RTPServer rtp,
@@ -139,19 +143,37 @@ public interface CDNClient {
 
         @Override
         public void channelActive(ChannelHandlerContext ctx) {
-            ctx.writeAndFlush(new P30_CDNAuthenticate(serverId, token));
             authTimeout = ctx.executor().schedule(() -> {
                 completion.completeExceptionally(new java.util.concurrent.TimeoutException("CDN authentication timed out"));
                 ctx.close();
             }, 30, java.util.concurrent.TimeUnit.SECONDS);
+            ctx.writeAndFlush(new P30_CDNAuthenticate(serverId)).addListener(sent -> {
+                if (!sent.isSuccess()) {
+                    completion.completeExceptionally(sent.cause());
+                    ctx.close();
+                }
+            });
             ctx.fireChannelActive();
         }
 
         @Override
         protected void channelRead0(ChannelHandlerContext ctx, Packet packet) {
-            if (packet instanceof P31_CDNAuthenticationResult result) {
+            if (packet instanceof P3A_CDNAuthenticationChallenge challenge) {
+                if (this.proofSent || this.authenticated) {
+                    ctx.close();
+                    return;
+                }
+                var proof = CDNAuthentication.proof(this.serverId, this.token, challenge.nonce());
+                this.proofSent = true;
+                ctx.writeAndFlush(new P3B_CDNAuthenticationProof(proof)).addListener(sent -> {
+                    if (!sent.isSuccess()) {
+                        completion.completeExceptionally(sent.cause());
+                        ctx.close();
+                    }
+                });
+            } else if (packet instanceof P31_CDNAuthenticationResult result) {
                 if (authTimeout != null) authTimeout.cancel(false);
-                if (this.authenticated || !result.accepted()) {
+                if (!this.proofSent || this.authenticated || !result.accepted()) {
                     LOGGER.error("CDN authentication rejected: {}", result.message());
                     completion.completeExceptionally(new IllegalStateException("CDN authentication rejected: " + result.message()));
                     ctx.close();

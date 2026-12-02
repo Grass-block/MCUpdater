@@ -192,6 +192,16 @@ public final class RTPServer implements AutoCloseable {
                         ctx.close();
                     }
                 });
+            } else if (packet instanceof P65_ResourceSizeRequest request) {
+                if (!this.initialized) { ctx.close(); return; }
+                submit(ctx.channel(), () -> {
+                    long total = 0;
+                    for (var id : request.getResourceIds()) {
+                        var resource = storage.getResource(id);
+                        if (resource.isPresent()) total = Math.addExact(total, resource.get().length());
+                    }
+                    ctx.writeAndFlush(new P66_ResourceSizeResult(total));
+                });
             } else if (packet instanceof P64_RTPBatchRelease release) {
                 submit(ctx.channel(), () -> {
                     var batch = batches.get(ctx.channel());

@@ -26,6 +26,8 @@ public interface MCUProtocol {
         i.register(0x31, P31_CDNAuthenticationResult.class);
         i.register(0x32, P32_CASInventorySync.class);
         i.register(0x33, P33_CDNUploadProcessReport.class);
+        i.register(0x3A, P3A_CDNAuthenticationChallenge.class);
+        i.register(0x3B, P3B_CDNAuthenticationProof.class);
 
         RTPProtocol.init(i);
     });

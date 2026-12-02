@@ -15,6 +15,9 @@ public interface RTPProtocol {
         registry.register(0x62, P62_RTPBatchRequest.class);
         registry.register(0x63, P63_RTPBatchResponse.class);
         registry.register(0x64, P64_RTPBatchRelease.class);
+        registry.register(0x65, P65_ResourceSizeRequest.class);
+        registry.register(0x66, P66_ResourceSizeResult.class);
+
 
         //0x70 B-FTP protocol
         registry.register(0x70, P70_FTPRangeRequest.class);

@@ -39,7 +39,7 @@ class ResourceTransferBatchTest {
             var info = await(connection.client.runInit());
             assertFalse(info.supportsHTTP());
             assertEquals("", info.getHttpEndpoint());
-            assertEquals(1, info.getMaxWorker());
+            assertEquals(4, info.getMaxWorker());
             assertEquals(MTU, info.getTransportMTU());
             assertSame(info, await(connection.client.runInit()));
             assertTrue(await(connection.client.requestFiles(new String[0], ignored -> { })).files().isEmpty());

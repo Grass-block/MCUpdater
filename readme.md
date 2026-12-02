@@ -69,16 +69,16 @@ Key features / 核心功能一览：
 |---|---|
 | 🔁 增量更新 | Only the files changed since the client's last version are transferred. 只同步客户端上次更新以来发生变化的文件 |
 | 📦 更新频道 | Multiple channels (`server`, `client-enforced`, `client-optional`...), each `required` or optional, toggleable by the player on first install. 多频道管理，可设“必装 / 选装”，首次安装由玩家按需勾选 |
-| ✅ 完整性校验 | Every file is protected by a **SHA-256** digest; received data is re-hashed and verified before install. 每个文件带 SHA-256 校验，安装前再次校验 |
-| 🌐 多渠道分发 | Files come from the main server, a standalone **CDN**, or external HTTP (Modrinth) — failed downloads fall back automatically. 主服务器 / CDN 加速 / Modrinth 外链 多种来源，失败自动回源 |
+| ✅ 完整性校验 | Resources are addressed by **SHA-1**; downloaded data is verified before it is accepted or installed. 资源以 SHA-1 内容寻址，下载后校验再接收或安装 |
+| 🌐 多渠道分发 | RTP resources can come from the main server or an optional MCU CDN; missing CDN objects fall back to the main server. External HTTP resources use their configured URL. RTP 资源可从主服务器或 MCU CDN 获取，CDN 缺失项回源；外部 HTTP 资源按配置 URL 下载 |
 | 🧩 自动识别 Mod | During version build, mods are recognized (via Modrinth API) and fetched directly from the mod's own CDN. 构建版本时自动识别 mod（Modrinth API），让玩家从 mod 官方 CDN 下载 |
 | 🖥 就地安装 | The updater lives in the game instance and writes results straight into `mods/`, `config/`, etc. 更新器运行在游戏实例目录内，直接在原目录中更新资源 |
 | 🪟 图形更新器 | A lightweight Swing client with start/install/process/log/error screens; can be launched standalone or as a `-javaagent` of the game JVM. 提供简洁的图形更新器（安装/进度/更新日志等界面），可独立运行也可作为游戏 JVM 的 agent |
-| ⌨ 控制台管理 | A simple console (`build`, `reload`, `stop`, `cdn-upload`) manages the whole lifecycle. 服主通过简单控制台命令完成全部管理 |
+| ⌨ 控制台管理 | A simple console (`build`, `versions`, `changelog`, `cdn-upload`) manages publishing and resource sync. 通过控制台命令构建版本、查看更新日志并同步资源 |
 
-> MCUpdater 由 Client(更新器)、Server(更新服务器)、CDN(可选加速服务器) 与 Common(公共协议/模型) 四个模块组成，运行仅依赖 JDK 17+，无需数据库。详见 <a href="#design">Design · 设计</a>。
+> MCUpdater 由 Client（更新器）、Server（更新服务器）、CDN（可选资源节点）与 Common（公共协议/模型）四个模块组成，Java 17+，无需外部数据库。资源服务可选启用内置 HTTP。详见 <a href="#design">Design · 设计</a>。
 
-<p align="right">(<a href="#readme-top">back to top · 返回顶部</a>)</p>
+
 
 ### Built With · 技术栈
 
@@ -89,7 +89,7 @@ Key features / 核心功能一览：
 * Gson / Log4j2 / (modified) Bukkit `YamlConfiguration` / Velocity API (optional CDN plugin mode)
 * Minecraft-related APIs: Modrinth, CurseForge (mod recognition) / Modrinth、CurseForge mod 识别
 
-<p align="right">(<a href="#readme-top">back to top · 返回顶部</a>)</p>
+
 
 <!-- GETTING STARTED -->
 ## Getting Started · 快速开始
@@ -99,20 +99,20 @@ This section walks you through the three deployable components. Every component 
 ### Prerequisites · 环境要求
 
 * **JDK 17+** for the server, CDN and client. / 服务端、CDN 与客户端均需 JDK 17+。
-* No database or web server is required. / 无需数据库，无内置 HTTP 依赖。
+* No external database or web server is required. An embedded HTTP resource endpoint is optional. / 无需外部数据库或 Web 服务；可选启用内置 HTTP 资源端点。
 
 ### 1. Update Server · 更新服务器
 
-1. Put the jar in a folder and start it once to generate the config template (the server exits after first run):
-   将 jar 放入一个空文件夹并启动一次，用于生成配置模板（首次运行会生成 `config.yml` 后自动退出）：
+1. Put the jar in a folder and start it once to generate `server-config.yml` (the process asks you to configure it and restart):
+   将 jar 放入工作目录并启动一次，生成 `server-config.yml` 后按提示配置并重启：
 
    ```sh
    java -jar mc-updater-server.jar
-   # generated: config.yml
+   # generated: server-config.yml
    ```
 
-2. Edit `config.yml` — bind address/port, and point each `channels.<id>.path` at the folder you want to version & distribute (e.g. your modded server directory). See [Usage](#usage) for a full example.
-   编辑 `config.yml`：配置绑定地址/端口，并把每个 `channels.<id>.path` 指向你想要“版本化并分发”的文件夹（例如整合包服务端目录）。完整示例见 [Usage · 使用方法](#usage)。
+2. Edit `server-config.yml` and point each `source.<id>.path` at the folder you want to version and distribute. See [Usage](#usage) for an example.
+   编辑 `server-config.yml`，把各 `source.<id>.path` 指向需要版本化和分发的文件夹。示例见[使用方法](#usage)。
 
 3. Start it again and manage it from the console / 再次启动，并在控制台管理：
 
@@ -137,19 +137,24 @@ This section walks you through the three deployable components. Every component 
 
 ### 3. CDN Server · CDN 加速服务器 (optional / 可选)
 
-Serve resource packs from a separate machine to relieve the update server. It uses the same binary protocol (no HTTP), and can also run as a **Velocity** plugin.
-用一台独立机器分发资源包以减轻主服压力。它使用与主服相同的二进制协议（非 HTTP），也可以作为 **Velocity** 插件运行。
+Serve CAS resources from a separate machine to relieve the update server. Control, synchronization, and RTP transfers use the binary protocol; an embedded HTTP resource endpoint is optional. The CDN module can also run as a **Velocity** plugin.
+用独立机器提供 CAS 资源以减轻主服务压力。控制、同步和 RTP 传输使用二进制协议，也可选启用内置 HTTP 资源端点；CDN 模块还可作为 **Velocity** 插件运行。
 
-1. Configure `config.properties` in its working directory / 在其工作目录配置 `config.properties`：
+1. Configure `cdn-config.yml` in its working directory / 在其工作目录配置 `cdn-config.yml`：
 
-   ```properties
-   server.host=127.0.0.1
-   server.port=63000
+   ```yaml
+   config:
+     server-port: 63000
+     resource-server:
+       http-enable: false
+       http-port: 9178
+       http-endpoint: "cdn.example.net"
+       bftp-max-worker: 4
+     cdn-access:
+       production-server: "REPLACE_WITH_LONG_RANDOM_TOKEN"
    ```
 
-2. Enable it in the update server's `config.yml` and point clients at it (see [config example](#server-config)). 在主服 `config.yml` 中开启 `cdn-server` 并填写地址/端口/仓库与 token（见 [配置示例](#server-config)）。客户端会优先从 CDN 下载，失败自动回源主服。
-
-<p align="right">(<a href="#readme-top">back to top · 返回顶部</a>)</p>
+2. Start the server bundle with `--cdn`. Configure the update server's `storage-appender.mcu-cdn` with the matching `account` and `token`, and advertise a client-reachable CDN address. Run `cdn-upload` to synchronize resources. 启动时使用 `--cdn`；主服务配置 `storage-appender.mcu-cdn`，其 `account` 和 `token` 必须与 CDN 的 `cdn-access` 对应，并填写客户端可访问的地址。执行 `cdn-upload` 同步资源。
 
 <!-- USAGE -->
 ## Usage · 使用方法
@@ -161,13 +166,13 @@ Serve resource packs from a separate machine to relieve the update server. It us
 2. **Build a version** — in the server console / 在服务端控制台执行：
 
    ```sh
-   build <channel> <version>
+   build <source> <version>
    ```
 
-   MCUpdater diffs the channel folder against the last build, analyzes the changed files (auto-recognizing mods via Modrinth, packing small files into resource packs, keeping large files as raw blobs), and writes a new version snapshot.
-   系统会将频道目录与上次构建做对比，分析变更文件（自动通过 Modrinth 识别 mod、把零散小文件打包成资源包、大文件按原样保留），并生成新的版本快照。
-3. **Write the changelog** — fill `versions/<channel>/<version>.txt` with the update notes players will see.
-   **填写更新日志** — 编辑 `versions/<channel>/<version>.txt`，内容会展示给玩家。
+   MCUpdater compares the source folder with its previous snapshot, analyzes changed files (including Modrinth lookup), stores fallback resources in CAS, and writes a new version record.
+   系统会将资源源目录与上次快照对比，分析变更文件（包括 Modrinth 查询），把 fallback 资源写入 CAS，并生成版本记录。
+3. **Write the changelog** — fill `version-log/<source>_<version>.txt` with the update notes players will see.
+   **填写更新日志** — 编辑 `version-log/<source>_<version>.txt`，内容会展示给玩家。
 4. **Optional: sync the CDN** — run `cdn-upload` so the CDN also holds the new resource packs.
    **（可选）同步 CDN** — 执行 `cdn-upload`，把新资源包同步到 CDN。
 5. **Players update automatically** — next time a client connects it fetches only the changes since its last version, verifies, installs in place, and shows the changelog.
@@ -177,62 +182,60 @@ Serve resource packs from a separate machine to relieve the update server. It us
 
 | Command · 命令 | Description · 说明 |
 |---|---|
-| `build <channel> <version>` | Create a version snapshot for a channel · 为频道生成版本快照 |
-| `cdn-upload` | Upload all local resource packs to the CDN · 上传全部资源包到 CDN |
-| `reload` | Reload `config.yml` · 重新加载配置文件 |
-| `stop` | Stop the server · 停止服务器 |
-| `help` | Show help · 显示帮助 |
+| `build <source> <version>` | Create a version snapshot for a source · 为资源源生成版本快照 |
+| `cdn-upload` | Request synchronization for configured storage appenders · 请求已配置的存储 appender 同步资源 |
+| `sources` | List configured sources · 列出资源源 |
+| `versions <source>` | List versions · 列出资源源的版本 |
+| `version <source> <version>` | Show version details · 查看版本详情 |
+| `changelog <source> <version>` | Show the update log · 查看更新日志 |
+| `help [command]` | Show help · 查看帮助 |
 
 ### Server config · 服务端配置示例 <a id="server-config"></a>
 
 ```yaml
 config:
-  server-address: 0.0.0.0      # 监听地址
-  server-port: 65321           # 更新服务器端口
-  debug: false                 # 调试输出（反馈 bug 时开启）
+  server-port: 7891            # 更新服务器与 RTP 端口
+  resource-server:
+    http-enable: false
+    http-port: 9178
+    http-endpoint: "resources.example.net" # 纯 host，不要写 scheme 或路径
+    bftp-max-worker: 4
 
-  # 文件分析流水线：识别 mod / 决定压缩策略
-  file-analyzer:
-    order: [ "modrinth", "curseforge", "fallback" ]
+  resource-analyzer:
+    order: [ "modrinth", "fallback" ]
     modrinth:
       base-url: "api.modrinth.com/v2"
-    fallback:
-      compress-threshold: 268435456   # 大于该大小的文件不再压缩（256 MiB）
+      detect-ext-name: [ "jar", "zip" ]
+    fallback: {}
 
-  # 可选：CDN 加速服务器
-  cdn-server:
-    enable: false
-    address: cdn.example.com
-    port: 63000
-    access-token: "YOUR_TOKEN"
-    repository: test
+  storage-appender:
+    order: [ "mcu-cdn" ] # 不使用 CDN 时设为 []
+    mcu-cdn:
+      address: cdn.example.com
+      port: 63000
+      account: production-server
+      token: "REPLACE_WITH_LONG_RANDOM_TOKEN"
 
-  # 更新频道列表（目录 -> 版本 -> 分发）
-  channels:
-    server:                    # 频道唯一 ID
-      required: true           # 是否强制安装（默认 false）
-      name: 服务端资源
-      desc: 默认的服务端核心玩法资源。
-      path: "/data/mcu/server" # 被跟踪的目录（建议指向你的服务端目录）
-      filter-block: [ ]        # 强制屏蔽（优先生效）
-      filter-reject:           # 拒绝这些路径前缀
-        - "/plugins/"
-        - "/server.properties"
-      filter-add:              # 最后放行这些路径前缀（优先于拒绝）
-        - "/mods"
+  source:
+    client:
+      path: "/data/mcu/client"
+      required: true
+      name: { zh_cn: "客户端资源", en_us: "Client resources" }
+      desc: { zh_cn: "需要同步到客户端的文件" }
+      filters: []
 ```
 
-* **Filters** decide which relative paths inside a channel folder get distributed. `filter-block` (always wins) → `filter-reject` (deny prefixes) → `filter-add` (allow prefixes, applied last). 过滤器决定频道目录内哪些相对路径会被分发，按 `filter-block`(强制屏蔽) → `filter-reject`(拒绝前缀) → `filter-add`(最后放行) 的顺序生效。
-* Setting a channel's `path` directly to your Minecraft server directory is an easy way to version a live server — its content will be reflected to clients through the filters above. 直接把 `path` 指向你的 Minecraft 服务端目录即可对“线上服务端”做版本管理，经上面的过滤器分发到客户端。
+* **Filters** are configured under each `source.<id>.filters`; see the current [server guide](documents/server.md) for the supported filter format. 过滤器配置在各 `source.<id>.filters` 下，格式见[服务端文档](documents/server.md)。
+* Setting a source's `path` to a Minecraft server directory lets you version selected files from that directory. 将资源源的 `path` 指向 Minecraft 服务端目录，即可对其中选定的文件做版本管理。
 
 ### Client behavior · 客户端行为
 
-* **First run** — after connecting, the player sees the channel list on the `InstallConfigScreen` and enables the packs they want; `required` channels cannot be turned off. 首次运行连接后，玩家在安装配置界面勾选要安装的频道；`required` 必装频道无法取消。
+* **First run** — after connecting, the player sees the source list on the `InstallConfigScreen` and enables the resources they want; `required` sources cannot be turned off. 首次运行连接后，玩家在安装配置界面勾选要安装的资源源；`required` 必装资源源无法取消。
 * **Existing install** — an update starts automatically after a short countdown; press **K** to change the config, **Space** to skip waiting. 已安装过的客户端倒计时后自动更新；倒计时内按 **K** 可修改配置，按 **Space** 跳过等待。
 * **Done** — the client shows per-channel update logs on the `UpdateLogScreen`, then the game can start. 完成后展示各频道更新日志（`UpdateLogScreen`），随后即可启动游戏。
 * Errors (config missing, network failure...) land on a friendly `ErrorScreen`. 配置缺失、网络异常等错误会进入友好的错误界面。
 
-<p align="right">(<a href="#readme-top">back to top · 返回顶部</a>)</p>
+
 
 <!-- DESIGN -->
 ## Design · 项目设计
@@ -269,26 +272,26 @@ flowchart LR
     inst -->|⑤ 校验 → 就地安装 → 展示更新日志| inst
 ```
 
-**Publishing (server side) · 发布（服务端）** — a channel folder is scanned; changed files are hashed and classified by an analyzer pipeline (`modrinth` → `curseforge` → `fallback`): recognized mods become external HTTP downloads, small files are packed into zip resource packs, large files stay as raw blobs. The result is a version snapshot; everything is addressed by content (SHA-256), and only *differences* between consecutive versions are ever sent.
-频道目录被扫描后，变更文件经过“modrinth → curseforge → fallback”的分析流水线：被识别的 mod 转为外链下载、零散小文件打包成 zip 资源包、大文件按原样保留，最终生成一份版本快照。所有内容以 SHA-256 作为内容寻址，任意相邻版本间只传输“差异”。
+**Publishing (server side) · 发布（服务端）** — source folders are scanned and changed files pass through the configured analyzer pipeline (currently `modrinth` and `fallback` are provided). Resources are addressed by SHA-1; version snapshots record file changes and reference content in CAS or external HTTP URLs.
+资源源目录被扫描后，变更文件经过配置的分析流水线（当前提供 `modrinth` 和 `fallback`）。资源以 SHA-1 内容寻址；版本快照记录文件变更，并引用 CAS 内容或外部 HTTP URL。
 
-**Updating (client side) · 更新（客户端）** — the client announces its last-known timestamp per channel; the server replies with only the newer versions. Files are then fetched from the update server, or from the CDN first (falling back to the server), or straight from a mod's own CDN. Each chunk is acknowledged, each file is verified, and everything is written **in place** into the game instance directory. The whole transfer runs over a length-framed, compressed binary TCP protocol with a **256 KiB** chunk size.
-客户端上报各频道已知的最后时间戳；服务端只回发更新的版本。随后文件从更新服务器、或优先从 CDN（失败自动回源）、或直接来自 mod 官方 CDN 拉取。每个分块都被确认、每个文件都被校验，并**就地写入**游戏实例目录。整个传输基于定长分帧 + 压缩的自定义二进制 TCP 协议，分块大小 256 KiB。
+**Updating (client side) · 更新（客户端）** — the client reports its known version per source and receives the required update header. RTP resources are attempted from the advertised CDN first, then missing resources are fetched from the main server; HTTP resources use their configured URLs and do not automatically fall back to RTP. Downloads are verified before update operations are applied **in place**. RTP uses length-framed binary TCP packets; B-FTP requests fixed **64 KiB** ranges.
+客户端上报各资源源的已知版本并接收更新头。RTP 资源优先尝试通告的 CDN，缺失项再从主服务获取；HTTP 资源使用配置 URL，失败时不会自动回退到 RTP。下载内容校验通过后才会**就地应用**更新操作。RTP 使用长度分帧的二进制 TCP 包；B-FTP 按固定 **64 KiB** 请求文件范围。
 
 ### Server working directory · 服务端数据目录
 
 | Path · 路径 | Content · 内容 |
 |---|---|
-| `config.yml` | Server configuration · 服务端配置 |
-| `versions/<channel>/<version>.json` | Version snapshots · 版本快照（元数据） |
-| `versions/<channel>/<version>.txt` | Changelogs shown to players · 展示给玩家的更新日志 |
-| `packs/` | Resource packs & raw file blobs · 资源包与原始文件块 |
-| `diff/<channel>/…` | Change-tracking markers · 频道文件变更记录 |
+| `server-config.yml` | Server configuration · 服务端配置 |
+| `version/<source>/<id>.json` | Version records · 版本记录 |
+| `version-log/<source>_<id>.txt` | Changelogs shown to players · 展示给玩家的更新日志 |
+| `resource/` | Content-addressed CAS resources · 内容寻址资源对象 |
+| `diff/<source>.snapshot` | Source file snapshot · 资源源文件快照 |
 
-The client mirrors the server-side relative structure into its own game instance (plus a local `.updater/` folder holding config, `versions.dat` state and a download `cache/`).
-客户端在游戏实例内复用与“服务端相对路径”相同的结构，并额外维护 `.updater/` 目录（内含配置、`versions.dat` 状态与下载 `cache/`）。
+The client applies update operations to paths in the game instance and keeps its configuration, `versions.dat` state, and download cache under `.updater/`.
+客户端按更新头中的操作修改游戏实例文件，并在 `.updater/` 下保存配置、`versions.dat` 状态和下载缓存。
 
-<p align="right">(<a href="#readme-top">back to top · 返回顶部</a>)</p>
+
 
 <!-- ROADMAP -->
 ## Roadmap · 开发计划
@@ -301,13 +304,13 @@ The project is under active development (currently a **V3 architecture rewrite**
 - [x] Modrinth external mod downloads · Modrinth 外链 mod 下载
 - [x] Update changelog screen · 更新日志界面
 - [ ] CurseForge mod recognition (API key pending) · CurseForge 识别支持（需 API Key，暂缓）
-- [ ] Enforce CDN upload authentication · 正式启用 CDN 上传鉴权（当前 token 校验为占位实现）
+- [x] Authenticate CDN uploads with nonce-based HMAC challenge-response · 使用 nonce + HMAC 挑战响应认证 CDN 上传
 - [ ] Refine client-side "remove old files" semantics · 完善客户端“移除旧文件”语义
 - [ ] Unify version numbers & stale entries across modules · 统一各模块版本号与过期入口
 
 See the [open issues](https://github.com/ATCraft-Network/MCUpdater/issues) for a full list of proposed features / known issues. 更多功能与已知问题请见 [Issues](https://github.com/ATCraft-Network/MCUpdater/issues)。
 
-<p align="right">(<a href="#readme-top">back to top · 返回顶部</a>)</p>
+
 
 <!-- CONTRIBUTING -->
 ## Contributing · 参与贡献
@@ -322,7 +325,7 @@ Contributions are welcome! If you have an idea, fork the repo and open a pull re
 
 > Note: the current build depends on the author's local GBuild toolchain (see `gbuild.gradle`); a fully standalone build script is part of the ongoing cleanup. 注意：当前构建依赖作者本地的 GBuild 工具链（见 `gbuild.gradle`），可独立运行的构建脚本属于持续整理中的一部分。
 
-<p align="right">(<a href="#readme-top">back to top · 返回顶部</a>)</p>
+
 
 <!-- LICENSE -->
 ## License · 许可证
@@ -330,7 +333,7 @@ Contributions are welcome! If you have an idea, fork the repo and open a pull re
 Distributed under the **GNU General Public License v3.0 (GPL-3.0)**. See `LICENCE` for more information.
 本项目基于 **GNU General Public License v3.0 (GPL-3.0)** 发布，详见根目录 `LICENCE` 文件。
 
-<p align="right">(<a href="#readme-top">back to top · 返回顶部</a>)</p>
+
 
 <!-- CONTACT -->
 ## Contact · 联系方式
@@ -339,7 +342,7 @@ Author · 作者: **GrassBlock2022** (ATCraftMC)
 
 Project Link · 项目链接: [https://github.com/ATCraft-Network/MCUpdater](https://github.com/ATCraft-Network/MCUpdater)
 
-<p align="right">(<a href="#readme-top">back to top · 返回顶部</a>)</p>
+
 
 <!-- ACKNOWLEDGMENTS -->
 ## Acknowledgments · 致谢
@@ -351,8 +354,6 @@ Project Link · 项目链接: [https://github.com/ATCraft-Network/MCUpdater](htt
 * [Modrinth API](https://docs.modrinth.com/) · CurseForge API — mod recognition & downloads (Modrinth API requests use the request id / User-Agent `org/atcgroup/mcupdater-server`)
 * [Velocity](https://papermc.io/software/velocity) — optional CDN plugin mode
 * Bukkit / Spigot `YamlConfiguration` — configuration parsing (bundled locally, modified)
-
-<p align="right">(<a href="#readme-top">back to top · 返回顶部</a>)</p>
 
 <!-- MARKDOWN LINKS & IMAGES -->
 [contributors-shield]: https://img.shields.io/github/contributors/ATCraft-Network/MCUpdater.svg?style=for-the-badge
