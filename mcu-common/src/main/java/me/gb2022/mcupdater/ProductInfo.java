@@ -3,7 +3,7 @@ package me.gb2022.mcupdater;
 import java.util.Map;
 
 public interface ProductInfo {
-    String VERSION = "4.0.0-snapshot-1 [b-20261201]";
+    String VERSION = "4.0.0-snapshot-1 [beta-20261202]";
     String ANSI_RESET = "\u001B[0m";
     Map<String, String> ANSI_STYLES = Map.ofEntries(
             Map.entry("black", "30"), Map.entry("red", "31"),

@@ -58,7 +58,7 @@ test {
 
 jar{
     manifest{
-        attributes "Main-Class":"org.atcgroup.mcupdater.server.Main";
+        attributes "Main-Class":"me.gb2022.mcupdater.server.Main";
     }
     archiveBaseName="mc-updater-server"
     duplicatesStrategy = DuplicatesStrategy.INCLUDE

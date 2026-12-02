@@ -46,8 +46,8 @@ targetCompatibility = '17'
 
 jar {
     manifest {
-        attributes "Main-Class": "org.atcgroup.mcupdater.client.Main"
-        attributes "Premain-Class": "org.atcgroup.mcupdater.client.Main"
+        attributes "Main-Class": "me.gb2022.mcupdater.client.Main"
+        attributes "Premain-Class": "me.gb2022.mcupdater.client.Main"
     }
     archiveBaseName = "mc-updater-client"
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
